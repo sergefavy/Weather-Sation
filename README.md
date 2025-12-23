@@ -1,8 +1,3 @@
-Parfait 👍
-Voici la même description, sans aucun logo / emoji, prête pour un rendu académique sobre.
-
-⸻
-
 Station Météo Embarquée – STM32
 
 Projet universitaire en systèmes embarqués
