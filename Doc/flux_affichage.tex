@@ -1,0 +1,87 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,decorations.pathmorphing}
+
+\begin{document}
+\begin{tikzpicture}[
+  >=Latex,
+  node distance=35mm and 40mm,
+  every node/.style={font=\small},
+  state/.style={rectangle, rounded corners, draw=blue!70, thick, align=center, 
+                minimum width=35mm, minimum height=12mm, fill=blue!5},
+  event/.style={sloped, midway, fill=white, inner sep=2pt, font=\scriptsize},
+  sleepstate/.style={rectangle, rounded corners, draw=red!70, thick, align=center,
+                     minimum width=35mm, minimum height=12mm, fill=red!5}
+]
+
+% States - Pages normales
+\node[state] (I2C)  {\textbf{PAGE\_I2C}\\\texttt{FOOTER\_NORMAL}};
+\node[state, right=of I2C] (VENT) {\textbf{PAGE\_VENT}\\\texttt{FOOTER\_NORMAL}};
+\node[state, right=of VENT] (PLUIE) {\textbf{PAGE\_PLUIE}\\\texttt{FOOTER\_NORMAL}};
+
+% State - Graphique
+\node[state, below=40mm of VENT] (GRAPH) {\textbf{GRAPH 24h}\\\texttt{FOOTER\_GRAPH}};
+
+% State - Veille
+\node[sleepstate, below=45mm of GRAPH] (SLEEP) {\textbf{ECRAN VEILLE}\\\texttt{system\_sleeping=1}};
+
+% Initial arrow
+\node[left=20mm of I2C] (start) {};
+\draw[->, thick, blue!70] (start) -- node[event, above]{Boot / IHM\_Init()} (I2C);
+
+% Page cycling (touch zone principale, footer normal)
+\draw[->, thick, blue!70] (I2C) -- node[event, above]{Touch zone\\principale} (VENT);
+\draw[->, thick, blue!70] (VENT) -- node[event, above]{Touch zone\\principale} (PLUIE);
+\draw[->, thick, blue!70] (PLUIE) -- ++(2,0) 
+                 |- node[event, right]{Touch zone\\principale} (I2C);
+
+% Passage en GRAPH 24h (footer gauche)
+\draw[->, thick, green!70] 
+  (VENT) |- node[event, left, align=right]{Touch footer\\gauche\\(Graph 24h)} (GRAPH);
+
+% Retour GRAPH -> page normale (touch zone principale)
+\draw[->, thick, green!70] 
+  (GRAPH) -| node[event, right, align=left]{Touch zone\\principale} (VENT);
+
+% Bouton Sauvegarde SD (footer droit) - vers GRAPH pour montrer l'action
+\draw[->, thick, orange!70, dashed] 
+  (PLUIE) .. controls +(0,-2) and +(3,1) ..
+  node[event, below, align=center]{Touch footer\\droit\\(Sauvegarde)\\\texttt{Flag\_RTC\_Store=1}} (GRAPH);
+
+% Veille écran (timeout 30s)
+\draw[->, thick, red!70] 
+  (VENT) |- node[event, left, align=right]{\texttt{Flag\_T7\_30s=1}\\(Timeout 30s)} (SLEEP);
+
+% Réveil écran (bouton ou touch)
+\draw[->, thick, red!70] 
+  (SLEEP) -| node[event, right, align=left]{\texttt{Flag\_Button=1}\\\texttt{Flag\_Touch=1}} (VENT);
+
+% Note sur la sauvegarde SD
+\node[align=left, below left=5mm and -10mm of GRAPH, font=\tiny, text width=60mm] (sdnote) {
+  \textbf{Branche sauvegarde SD (State\_Att, Flag\_RTC\_Store):}\\
+  \begin{itemize}
+    \item LED\_STATE\_ACQUISITION (bleu clignote) pendant SD\_Card\_SaveData()
+    \item Si OK : LED\_STATE\_SAVE\_SUCCESS (vert clignote)
+    \item Sinon : LED\_STATE\_ERROR (rouge clignote)
+    \item L'état d'affichage (page / GRAPH) ne change pas
+  \end{itemize}
+};
+
+% Note sur les nouvelles mesures
+\node[align=left, above right=5mm and -5mm of I2C, font=\tiny, text width=50mm] (updatenote) {
+  \textbf{Mise à jour affichage:}\\
+  Lorsqu'une nouvelle mesure arrive (TIM6/TIM1/TIM3),\\
+  \texttt{Affichage\_LCD()} appelle \texttt{IHM\_Update()}\\
+  qui redessine la page courante avec les nouvelles valeurs.
+};
+
+% Légende
+\node[align=left, below right=5mm and 0mm of SLEEP, font=\tiny, text width=80mm] (legend) {
+  \textbf{Légende:}\\
+  \textcolor{blue!70}{---} Changement de page (touch zone principale)\\
+  \textcolor{green!70}{---} Accès/retour graphique 24h\\
+  \textcolor{orange!70}{---} Bouton sauvegarde SD (déclenche Flag\_RTC\_Store)\\
+  \textcolor{red!70}{---} Veille / Réveil écran
+};
+
+\end{tikzpicture}
+\end{document}
